@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Course Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 15px; }
+        input, select, button { padding: 6px; margin: 3px; }
+        h1 { color: #2c5282; }
+        .error { color: red; }
+        li { margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+<h1>Student Course Manager</h1>
+
+<h2>Courses</h2>
+<ul id="courseList"></ul>
+<input id="title" placeholder="Title">
+<input id="description" placeholder="Description">
+<input id="duration" type="number" placeholder="Hours">
+<button onclick="addCourse()">Add Course</button>
+
+<h2>Students</h2>
+<ul id="studentList"></ul>
+<input id="name" placeholder="Name">
+<input id="email" placeholder="Email">
+<button onclick="addStudent()">Add Student</button>
+<p id="message" class="error"></p>
+
+<h2>Enroll</h2>
+<select id="studentSelect"></select>
+<select id="courseSelect"></select>
+<button onclick="enroll()">Enroll</button>
+
+<script>
+    async function loadCourses() {
+        const res = await fetch('/courses');
+        const courses = await res.json();
+        const list = document.getElementById('courseList');
+        const select = document.getElementById('courseSelect');
+        list.innerHTML = '';
+        select.innerHTML = '';
+        courses.forEach(c => {
+            const li = document.createElement('li');
+            li.textContent = c.title + ' (' + c.duration + ' hrs): ' + c.description;
+            list.appendChild(li);
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.title;
+            select.appendChild(opt);
+        });
+    }
+
+    async function loadStudents() {
+        const res = await fetch('/students');
+        const students = await res.json();
+        const list = document.getElementById('studentList');
+        const select = document.getElementById('studentSelect');
+        list.innerHTML = '';
+        select.innerHTML = '';
+        students.forEach(s => {
+            const li = document.createElement('li');
+            const titles = s.courses.map(c => c.title).join(', ') || 'no courses yet';
+            li.textContent = (s.name || '(no name)') + ' - ' + (s.email || '(no email)') + ' | Courses: ' + titles;
+            list.appendChild(li);
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name || ('Student ' + s.id);
+            select.appendChild(opt);
+        });
+    }
+
+    async function addCourse() {
+        await fetch('/courses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                duration: Number(document.getElementById('duration').value)
+            })
+        });
+        loadCourses();
+    }
+
+    async function addStudent() {
+        const res = await fetch('/students', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value
+            })
+        });
+        const msg = document.getElementById('message');
+        if (!res.ok) {
+            const errors = await res.json();
+            msg.textContent = Object.values(errors).join(', ');
+        } else {
+            msg.textContent = '';
+            loadStudents();
+        }
+    }
+
+    async function enroll() {
+        const sid = document.getElementById('studentSelect').value;
+        const cid = document.getElementById('courseSelect').value;
+        if (!sid || !cid) return;
+        await fetch('/students/' + sid + '/enroll/' + cid, { method: 'POST' });
+        loadStudents();
+    }
+
+    loadCourses();
+    loadStudents();
+</script>
+</body>
+</html>
